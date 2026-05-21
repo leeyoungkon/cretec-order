@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>주문 생성</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --card: #ffffff;
+      --text: #1c2230;
+      --line: #d8dfec;
+      --primary: #1f6feb;
+      --primary-hover: #1558bf;
+      --danger: #c62828;
+      --ok: #2e7d32;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 24px;
+      background: radial-gradient(circle at top right, #e3edff, var(--bg) 40%);
+      color: var(--text);
+      font-family: "Segoe UI", "Malgun Gothic", sans-serif;
+    }
+
+    .container {
+      max-width: 860px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 8px 24px rgba(31, 111, 235, 0.08);
+    }
+
+    h1 { margin-top: 0; }
+
+    label {
+      display: block;
+      margin: 10px 0 6px;
+      font-weight: 600;
+    }
+
+    input {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      font-size: 14px;
+      background: #fff;
+    }
+
+    .item-row {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr auto;
+      gap: 10px;
+      margin-bottom: 10px;
+      align-items: end;
+    }
+
+    .item-row button {
+      height: 40px;
+      border: 0;
+      border-radius: 10px;
+      background: var(--danger);
+      color: #fff;
+      cursor: pointer;
+      padding: 0 12px;
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 16px;
+      flex-wrap: wrap;
+    }
+
+    button.primary,
+    button.secondary {
+      border: 0;
+      border-radius: 10px;
+      padding: 11px 16px;
+      color: #fff;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    button.primary { background: var(--primary); }
+    button.primary:hover { background: var(--primary-hover); }
+    button.secondary { background: #4b5565; }
+
+    pre {
+      margin-top: 18px;
+      border: 1px solid var(--line);
+      background: #fafcff;
+      border-radius: 10px;
+      padding: 12px;
+      min-height: 56px;
+      overflow-x: auto;
+      white-space: pre-wrap;
+    }
+
+    .ok { color: var(--ok); }
+    .error { color: var(--danger); }
+
+    @media (max-width: 720px) {
+      .item-row {
+        grid-template-columns: 1fr;
+      }
+
+      .item-row button {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+<main class="container">
+  <h1>주문 생성</h1>
+
+  <label for="customerId">고객 ID</label>
+  <input id="customerId" type="number" min="1" placeholder="예: 1001" required>
+
+  <h3>주문 상품</h3>
+  <div id="items"></div>
+
+  <div class="actions">
+    <button class="secondary" type="button" id="addItemBtn">상품 추가</button>
+    <button class="primary" type="button" id="submitBtn">주문 생성</button>
+  </div>
+
+  <pre id="result">결과가 여기에 표시됩니다.</pre>
+</main>
+
+<script>
+  const itemsContainer = document.getElementById('items');
+  const resultBox = document.getElementById('result');
+
+  function createItemRow() {
+    const row = document.createElement('div');
+    row.className = 'item-row';
+    row.innerHTML = `
+      <div>
+        <label>상품 ID</label>
+        <input type="number" min="1" class="productId" placeholder="예: 2001" required>
+      </div>
+      <div>
+        <label>수량</label>
+        <input type="number" min="1" class="quantity" placeholder="예: 2" required>
+      </div>
+      <div>
+        <label>단가</label>
+        <input type="number" min="0" step="0.01" class="unitPrice" placeholder="예: 15000" required>
+      </div>
+      <button type="button" class="removeBtn">삭제</button>
+    `;
+
+    row.querySelector('.removeBtn').addEventListener('click', () => {
+      row.remove();
+      if (!itemsContainer.children.length) {
+        createItemRow();
+      }
+    });
+
+    itemsContainer.appendChild(row);
+  }
+
+  function buildPayload() {
+    const customerId = Number(document.getElementById('customerId').value);
+    const rows = Array.from(document.querySelectorAll('.item-row'));
+
+    const items = rows.map((row) => ({
+      productId: Number(row.querySelector('.productId').value),
+      quantity: Number(row.querySelector('.quantity').value),
+      unitPrice: Number(row.querySelector('.unitPrice').value)
+    }));
+
+    return { customerId, items };
+  }
+
+  function validate(payload) {
+    if (!Number.isInteger(payload.customerId) || payload.customerId <= 0) {
+      return '고객 ID는 1 이상의 정수여야 합니다.';
+    }
+    if (!payload.items.length) {
+      return '주문 상품은 최소 1개 이상이어야 합니다.';
+    }
+    for (const item of payload.items) {
+      if (!Number.isInteger(item.productId) || item.productId <= 0) {
+        return '상품 ID는 1 이상의 정수여야 합니다.';
+      }
+      if (!Number.isInteger(item.quantity) || item.quantity <= 0) {
+        return '수량은 1 이상의 정수여야 합니다.';
+      }
+      if (Number.isNaN(item.unitPrice) || item.unitPrice < 0) {
+        return '단가는 0 이상이어야 합니다.';
+      }
+    }
+    return null;
+  }
+
+  async function submitOrder() {
+    const payload = buildPayload();
+    const error = validate(payload);
+
+    if (error) {
+      resultBox.className = 'error';
+      resultBox.textContent = error;
+      return;
+    }
+
+    try {
+      const response = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      const body = await response.json();
+
+      if (!response.ok) {
+        throw new Error(body.message || '주문 생성 실패');
+      }
+
+      resultBox.className = 'ok';
+      resultBox.textContent = `주문 생성 성공\norderId: ${body.orderId}\ntraceId: ${body.traceId}`;
+    } catch (e) {
+      resultBox.className = 'error';
+      resultBox.textContent = `오류: ${e.message}`;
+    }
+  }
+
+  document.getElementById('addItemBtn').addEventListener('click', createItemRow);
+  document.getElementById('submitBtn').addEventListener('click', submitOrder);
+
+  createItemRow();
+</script>
+</body>
+</html>
