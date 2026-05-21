@@ -1,0 +1,76 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: cretec-order-secret
+type: Opaque
+stringData:
+  SPRING_DATASOURCE_USERNAME: root
+  SPRING_DATASOURCE_PASSWORD: root1234
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cretec-order
+  labels:
+    app: cretec-order
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cretec-order
+  template:
+    metadata:
+      labels:
+        app: cretec-order
+    spec:
+      containers:
+        - name: cretec-order
+          image: yklee2002/cretec-order:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          env:
+            - name: SPRING_DATASOURCE_URL
+              value: jdbc:mysql://mysql.default.svc.cluster.local:3306/orderdb?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+            - name: SPRING_JPA_DATABASE_PLATFORM
+              value: org.hibernate.dialect.MySQLDialect
+            - name: SPRING_JPA_HIBERNATE_DDL_AUTO
+              value: update
+            - name: SPRING_KAFKA_BOOTSTRAP_SERVERS
+              value: my-cluster-kafka-bootstrap.kafka.svc.cluster.local:9092
+            - name: ORDER_CREATED_TOPIC
+              value: order-created
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: cretec-order-secret
+                  key: SPRING_DATASOURCE_USERNAME
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: cretec-order-secret
+                  key: SPRING_DATASOURCE_PASSWORD
+ 
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cretec-order
+  labels:
+    app: cretec-order
+spec:
+  selector:
+    app: cretec-order
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+      nodePort: 30080
+  type: NodePort

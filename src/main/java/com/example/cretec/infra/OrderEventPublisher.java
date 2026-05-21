@@ -6,6 +6,7 @@ import com.example.cretec.event.OrderCreatedItem;
 import java.time.LocalDateTime;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
 
@@ -16,6 +17,7 @@ public class OrderEventPublisher {
     private final String orderCreatedTopic;
 
     public OrderEventPublisher(
+        @Qualifier("orderCreatedKafkaTemplate")
         KafkaTemplate<String, OrderCreatedEvent> kafkaTemplate,
         @Value("${app.kafka.topics.order-created:order-created}") String orderCreatedTopic
     ) {
